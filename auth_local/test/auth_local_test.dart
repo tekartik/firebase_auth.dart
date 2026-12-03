@@ -143,6 +143,60 @@ void main() {
         auth2 = service.auth(newFirebaseAppLocal());
         expect(auth1, isNot(auth2));
       });
+
+      test('setUser updates an existing user', () async {
+        var auth =
+            newAuthServiceLocal().auth(newFirebaseAppLocal()) as AuthLocal;
+        await auth.setUser(
+          'set1',
+          email: 'set1@example.com',
+          isAnonymous: true,
+        );
+        var user = (await auth.getUser('set1'))!;
+        expect(user.isAnonymous, isTrue);
+        expect(user.emailVerified, isTrue);
+
+        await auth.setUser('set1', isAnonymous: false, emailVerified: false);
+        user = (await auth.getUser('set1'))!;
+        expect(user.isAnonymous, isFalse);
+        expect(user.emailVerified, isFalse);
+        expect(user.email, 'set1@example.com');
+
+        // The omitted fields keep their value.
+        await auth.setUser('set1', email: 'set1b@example.com');
+        user = (await auth.getUser('set1'))!;
+        expect(user.email, 'set1b@example.com');
+        expect(user.isAnonymous, isFalse);
+        expect(user.emailVerified, isFalse);
+      });
+
+      test('setUser updates the signed in user', () async {
+        var auth =
+            newAuthServiceLocal().auth(newFirebaseAppLocal()) as AuthLocal;
+        await auth.createUser(
+          FirebaseAuthCreateUserRequest(
+            uid: 'set2',
+            email: 'set2@example.com',
+            password: 'password',
+            emailVerified: false,
+          ),
+        );
+        await auth.signInWithEmailAndPassword(
+          email: 'set2@example.com',
+          password: 'password',
+        );
+        expect(auth.currentUser!.uid, 'set2');
+        expect(auth.currentUser!.emailVerified, isFalse);
+
+        await auth.setUser('set2', emailVerified: true);
+        expect(auth.currentUser!.emailVerified, isTrue);
+        expect(auth.currentUser!.isAnonymous, isFalse);
+
+        // Another user changes, the signed in one stays as it is.
+        var current = auth.currentUser;
+        await auth.setUser('set3', emailVerified: false);
+        expect(auth.currentUser, same(current));
+      });
     });
   });
 }

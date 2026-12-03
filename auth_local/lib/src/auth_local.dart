@@ -107,8 +107,9 @@ class _UserRecordLocal
   @override
   dynamic get customClaims => null;
 
+  /// Changed by [FirebaseAuthLocalAdmin.setUser].
   @override
-  final bool isAnonymous;
+  bool isAnonymous;
 
   @override
   final bool disabled;
@@ -119,8 +120,9 @@ class _UserRecordLocal
   @override
   String? email;
 
+  /// Changed by [FirebaseAuthLocalAdmin.setUser].
   @override
-  final bool emailVerified;
+  bool emailVerified;
 
   @override
   UserMetadata? get metadata => null;
@@ -466,7 +468,21 @@ class AuthLocalImpl
       )..email = email;
       _allUsers.add(userRecordLocal);
     } else {
-      userRecord._.email = email ?? userRecord.email;
+      // Updated in place, the omitted fields keep their current value.
+      var record = userRecord._;
+      if (email != null) {
+        record.email = email;
+      }
+      if (emailVerified != null) {
+        record.emailVerified = emailVerified;
+      }
+      if (isAnonymous != null) {
+        record.isAnonymous = isAnonymous;
+      }
+      // The signed in user sees the change.
+      if (currentUser?.uid == uid) {
+        currentUserAdd(record.toUser());
+      }
     }
   }
 
